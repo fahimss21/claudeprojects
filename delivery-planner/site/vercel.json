@@ -1,0 +1,6 @@
+{
+  "cleanUrls": true,
+  "headers": [
+    { "source": "/sample.csv", "headers": [ { "key": "Content-Type", "value": "text/csv; charset=utf-8" } ] }
+  ]
+}

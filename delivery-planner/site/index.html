@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weekly discount &amp; ads planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a working planning tool for a delivery growth team — calm, exact, numbers first; every call carries its evidence and confidence.
+   IDEA: the product's own service cards — a near-black hero card, white rounded cards, green pill actions, small status chips like FASTEST / CHEAPEST.
+   PICTURE: the recommendation board (one card per market), then the profit-vs-ad-spend curve per market.
+   COLOUR and TYPE: off-white page #f5f7f6, near-black green #07120c, action green #2f8a55, bright green #34d186, mint #e2f7ea; Figtree.
+   LAYOUT: dark hero card with status + actions; board; assumptions; market detail; data health; README. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#f5f7f6,#060b08);--panel:light-dark(#ffffff,#0f1913);--ink:light-dark(#0b130f,#eef4f0);--mute:light-dark(#5b6660,#a3b0a8);
+ --line:light-dark(#e3e8e5,#1f2e25);--hero:#07120c;--heroink:#ffffff;--heromute:#b9c4bd;
+ --green:light-dark(#2f8a55,#3fbf74);--greenink:#ffffff;--bright:#34d186;--mint:light-dark(#e2f7ea,#14301f);--mintink:light-dark(#145c35,#7fe2a8);
+ --band:light-dark(#e2f7ea,#12291b);--dots:light-dark(#7c8a82,#8fa197);--red:light-dark(#c2412d,#ff8a73);--redbg:light-dark(#fde8e4,#3a1a15);--neg:light-dark(#c2412d,#ff8a73);--chip:light-dark(#eef1ef,#18241d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:700;line-height:1.1;margin:0;text-wrap:balance;letter-spacing:-.01em}
+h1{font-size:clamp(30px,3.6vw,44px)}h2{font-size:26px;margin-bottom:14px}h3{font-size:18px}
+.band{padding:clamp(18px,2.6vw,36px) max(4vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--hero);color:var(--heroink);border-radius:28px;padding:clamp(24px,3.4vw,44px);display:flex;flex-wrap:wrap;gap:20px 40px;align-items:flex-end;justify-content:space-between;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-80px;top:-80px;width:280px;height:280px;border-radius:50%;background:radial-gradient(circle,rgba(52,209,134,.28),transparent 70%);pointer-events:none}
+.hero .lead{color:var(--heromute);font-size:19px;margin:10px 0 0;max-width:34em}
+.status{color:var(--heromute);font-size:14px;margin-top:14px}.status b{color:#fff;font-weight:600}
+.proto{display:inline-block;margin-top:10px;font-size:12px;color:var(--heromute);border:1px solid #2a3a30;border-radius:99px;padding:2px 10px}
+.actions{display:flex;flex-wrap:wrap;gap:12px;position:relative;z-index:1}
+.drop{background:var(--green);color:var(--greenink);border-radius:16px;padding:14px 26px;font-weight:700;font-size:18px;cursor:pointer;display:flex;flex-direction:column;gap:2px;border:2px solid transparent}
+.drop small{font-weight:400;font-size:13px;color:#d9f2e3;margin:0}.drop.over{border-color:var(--bright);background:#256f45}
+input[type=file]{display:none}
+button{font:700 16px Figtree,system-ui,sans-serif;min-height:48px;padding:10px 22px;border-radius:16px;border:0;background:var(--green);color:var(--greenink);cursor:pointer}
+button.mint{background:var(--mint);color:var(--mintink)}button.light{background:#e2f7ea;color:#0b130f}
+button:focus-visible,input:focus-visible,select:focus-visible,.card:focus-visible,.drop:focus-visible{outline:3px solid var(--bright);outline-offset:2px}
+.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,272px),1fr));gap:16px}
+.card{background:var(--panel);border:2px solid var(--line);border-radius:24px;padding:20px;cursor:pointer;display:flex;flex-direction:column;gap:14px;transition:border-color .15s}
+.card:hover{border-color:color-mix(in srgb,var(--green) 45%,var(--line))}.card.sel{border-color:var(--green)}
+.card h3{display:flex;justify-content:space-between;gap:8px;align-items:baseline;font-size:22px}.card h3 small{font:400 13px Figtree,system-ui,sans-serif;color:var(--mute)}
+.line{display:grid;grid-template-columns:5.3em 1fr;gap:4px 8px;align-items:start;border-top:1px solid var(--line);padding-top:12px}
+.line .ch{font-size:13px;color:var(--mute);padding-top:4px}.act{font-weight:700;font-size:20px;line-height:1.25}
+.ev{font-size:14px;color:var(--mute);grid-column:2;line-height:1.45}
+.badge{display:inline-block;font:700 11px Figtree,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:6px;white-space:nowrap;vertical-align:3px;margin-left:8px}
+.b-supported{background:var(--green);color:var(--greenink)}.b-validate{background:var(--mint);color:var(--mintink)}.b-none{background:var(--redbg);color:var(--red)}
+.legend{display:flex;flex-wrap:wrap;gap:10px 22px;font-size:14px;color:var(--mute);margin:16px 0 0;align-items:center}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:22px}
+.ctrls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px 28px;align-items:start}
+label{display:block;font-weight:700;font-size:15px}label small{display:block;font-weight:400;color:var(--mute);font-size:13px;line-height:1.35;margin-top:2px}
+input[type=number],select{font:16px Figtree,system-ui,sans-serif;width:100%;min-height:46px;padding:8px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--chip);color:var(--ink);margin-top:6px}
+input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.tabs button{background:var(--chip);color:var(--ink);font-weight:500;border:1.5px solid transparent;border-radius:12px;min-height:44px;padding:8px 16px}
+.tabs button[aria-pressed=true]{background:var(--panel);border-color:var(--green);font-weight:700}
+.bars{display:grid;gap:7px;margin-top:8px}.bar{display:grid;grid-template-columns:3.2em 1fr 5.2em;gap:8px;align-items:center;font-size:14px}
+.track{position:relative;height:24px;background:linear-gradient(90deg,transparent calc(var(--z) - 1px),var(--line) calc(var(--z) - 1px),var(--line) calc(var(--z) + 1px),transparent calc(var(--z) + 1px))}
+.fill{position:absolute;top:3px;height:18px;border-radius:6px;background:var(--mint)}.fill.neg{background:var(--redbg)}.fill.best{background:var(--green)}
+.whisk{position:absolute;top:11px;height:2px;background:var(--ink);opacity:.6}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fig{position:relative;min-height:320px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font:13px Figtree,system-ui,sans-serif;fill:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left}th{font-weight:600;color:var(--mute)}td.num,th.num{text-align:right}
+.checks{list-style:none;margin:0;padding:0;display:grid;gap:10px}.checks li{display:grid;grid-template-columns:4.6em 1fr;gap:12px;font-size:15px}
+.lv{font:700 11px Figtree,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;border-radius:6px;text-align:center;padding:4px 0;height:fit-content}.lv.fail{background:var(--redbg);color:var(--red)}.lv.warn{background:var(--mint);color:var(--mintink)}.lv.pass{background:var(--green);color:var(--greenink)}
+.note{font-size:14px;color:var(--mute)}
+.pgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}#plan{grid-column:span 1}
+.readme{max-width:820px}.readme h3{margin:24px 0 6px}.readme p,.readme li{font-size:16px}.readme code{font-size:14px;background:var(--mint);color:var(--mintink);padding:1px 6px;border-radius:6px;overflow-wrap:anywhere}
+.err{color:#ff8a73;font-weight:700}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+@media(max-width:600px){table{font-size:13px}.hero{border-radius:22px}.drop,.actions button{width:100%}}
+@media (prefers-reduced-motion:no-preference){.fill{transition:width .3s,left .3s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="wrap hero">
+  <div style="position:relative;z-index:1">
+    <h1>Weekly discount &amp; ads planner</h1>
+    <p class="lead">Set first-order discounts and ad budgets per market, in minutes.</p>
+    <div class="status" id="status">Loading the sample data…</div>
+    <span class="proto">Take-home prototype · not an official tool</span>
+  </div>
+  <div class="actions">
+    <label class="drop" id="drop" for="file" tabindex="0">Load this week's CSV<small>Drop the file here or click</small></label>
+    <input type="file" id="file" accept=".csv,text/csv">
+    <button class="light" id="copy" type="button">Copy summary</button>
+  </div>
+</div></header>
+
+<main>
+<section class="band"><div class="wrap">
+  <h2 id="rtitle">Recommendations for next week</h2>
+  <div class="board" id="board"></div>
+  <div class="legend"><span><span class="badge b-supported">Supported</span> act on it</span><span><span class="badge b-validate">Validate first</span> scenario — test before scaling</span><span><span class="badge b-none">No call</span> data can't support a decision</span>
+</div>
+  <p class="note" id="copied" aria-live="polite"></p>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap panel">
+  <h2>Assumptions</h2>
+  <div class="ctrls">
+    <label for="lb">Look-back window<small>Weeks of history used. Shorter reacts faster, longer is steadier.</small>
+      <select id="lb"><option value="8">Last 8 weeks</option><option value="12" selected>Last 12 weeks</option><option value="26">Last 26 weeks</option><option value="52">Last 52 weeks</option></select></label>
+    <label for="fv">Value of a repeat customer after day 30: <span id="fvv">€30</span><small>Extra contribution profit each 30-day repeat customer brings later. €0 = judge on the 30-day file only.</small>
+      <input type="range" id="fv" min="0" max="120" step="5" value="30"></label>
+    <div id="plan"></div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2 id="dtitle">Market detail</h2>
+  <div class="tabs" id="tabs" role="group" aria-label="Choose market"></div>
+  <div class="grid2">
+    <div class="panel"><h3>Value per signup by discount tier</h3>
+      <p class="note">30-day contribution profit (after discount and ads) plus the repeat-customer value above, per signup. Line = ±2 standard errors across weeks.</p>
+      <div id="tiers"></div></div>
+    <div class="panel"><h3>Paid: weekly profit vs ad spend</h3>
+      <p class="note">Dots = actual weeks (tiers split evenly, as now). Line = model if every paid signup got the best tier for that spend. Shaded = spend range actually run in the window.</p>
+      <div class="fig" id="curvebox"><svg id="curve" role="img" aria-label="Paid profit versus weekly ad spend"></svg></div>
+      <div id="curvenote" class="note"></div></div>
+  </div>
+  <div class="panel" style="margin-top:24px"><h3>Tier economics in the window</h3><div class="scroll"><table id="ttable"></table></div></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap panel">
+  <h2>Data health</h2><ul class="checks" id="checks"></ul>
+</div></section>
+
+<section class="band" id="readme"><div class="wrap readme">
+  <h2>README</h2>
+  <h3>How to run it each week</h3>
+  <ol><li>Export the latest cohort file (all weeks, same 12 columns as <code>delivery_growth_cohorts_weekly_30d</code>) as CSV.</li>
+  <li>Drop it on <b>Load this week's CSV</b>. Nothing is uploaded anywhere: the file is read inside your browser.</li>
+  <li>Read <b>Data health</b> first. A red <i>Fail</i> for a market means no new call for it this week.</li>
+  <li>Type next week's planned ad budget per market under Assumptions (it starts at last week's spend). Check the board and the market detail.</li>
+  <li>Use <b>Copy summary</b> to paste the calls into Slack or the weekly doc.</li></ol>
+  <h3>What it calculates</h3>
+  <p><b>Value per signup</b> = (30-day contribution profit + repeat users × value of a repeat customer) ÷ signups. Contribution profit in the file is already net of the discount and of ad spend (it fits profit ≈ take rate × GMV − discount − ads in every row).</p>
+  <p><b>Discount tier.</b> Signups are split evenly across the four tiers each week, so tiers are compared week by week (paired). The best tier is the one with the highest average value per signup. It is <i>Supported</i> only if it beats the runner-up with t ≥ 2, wins with the repeat value at €0 and at double the slider, and won in both halves of the window. Otherwise it is <i>Validate first</i>.</p>
+  <p><b>Ad budget</b> (paid only). Weekly paid signups are fitted to weekly ad spend on a log-log curve (elasticity below 1 = rising cost per signup). Paid activation per tier is fitted to weekly spend, because heavier spend brings lower-intent signups. Weekly paid profit = signups × value per signup at the best tier for that spend − spend. The tool proposes the best spend inside the range actually run, or one 20% step if the optimum sits at the edge. Budget calls are always <i>Validate first</i>: spend was never randomised, so this is a correlation, not a measured effect.</p>
+  <p><b>Checks.</b> Missing or non-numeric values, duplicates, unknown tiers, activated &gt; signups, repeat &gt; activated, ad spend on organic rows, margin ≠ profit ÷ GMV, a discount cost per activated user that fits a different tier than the label (this caught Market C's 45% rows for 16 Feb to 6 Apr 2026, which behave like the 30% tier), a profit formula that moves more than 4.5pp, gaps between weeks, missing or incomplete latest week, and a latest-week activation rate more than 3 SD from normal. Bad rows are left out. Bad rows in the latest week block that market's call.</p>
+  <h3>Do not use it for</h3>
+  <ul><li>Discounts outside 15–60%, or ad budgets far outside the range in the window. The models are only fitted on what was run.</li>
+  <li>Proving that ads or discounts cause growth. Tier results are close to an experiment; budget results are not.</li>
+  <li>Customer lifetime value. The repeat-customer value is an assumption you set, not a measurement.</li>
+  <li>New markets, new channels or a changed cost structure (e.g. new commission rates) until a few weeks of data exist.</li>
+  <li>Courier supply, delivery times or brand effects. None are in the file.</li></ul>
+  <p class="note">Built for the Delivery growth take-home. Calculations are in one plain JavaScript block (<code>core</code>) so an analyst can read and change them.</p>
+</div></section>
+</main>
+
+<script id="core">
+// core.js — all calculations for the weekly planner. Pure functions, no DOM.
+// The page inlines this file; node tests load it with require().
+const REQ = ['cohort_week','market_id','acquisition_channel','discount_depth_pct','perf_ad_spend','signups',
+  'activation_spend','activated_users_14d','repeat_users_30d','gmv_30d','contribution_profit_30d','cp_margin_30d_pct'];
+const NUM = REQ.slice(3);
+const TIERS = [0.15,0.30,0.45,0.60];
+const DEFAULTS = {lookback:12, fv:30, minWeeks:6, tCrit:2, basketTol:0.15};
+
+const mean = a => a.length ? a.reduce((s,x)=>s+x,0)/a.length : NaN;
+const sd = a => { if (a.length<2) return NaN; const m=mean(a); return Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/(a.length-1)); };
+const median = a => { const b=[...a].sort((x,y)=>x-y), n=b.length; return n? (n%2? b[(n-1)/2] : (b[n/2-1]+b[n/2])/2) : NaN; };
+const sum = a => a.reduce((s,x)=>s+x,0);
+const tierKey = t => Math.round(t*100);           // 0.3 -> 30
+const isPaid = ch => /paid/i.test(ch);
+
+function parseCSV(text){
+  const lines = text.replace(/\r/g,'').split('\n').filter(l=>l.trim().length);
+  if (!lines.length) return {error:'The file is empty.'};
+  const split = l => { const out=[]; let cur='', q=false;
+    for (const c of l){ if (c==='"') q=!q; else if (c===',' && !q){ out.push(cur); cur=''; } else cur+=c; }
+    out.push(cur); return out.map(s=>s.trim()); };
+  const head = split(lines[0]).map(h=>h.toLowerCase());
+  const missing = REQ.filter(c=>!head.includes(c));
+  if (missing.length) return {error:'Missing columns: '+missing.join(', ')};
+  const idx = Object.fromEntries(REQ.map(c=>[c,head.indexOf(c)]));
+  const rows = lines.slice(1).map((l,i)=>{ const v=split(l), r={line:i+2, issues:[]};
+    for (const c of REQ) r[c]=v[idx[c]] ?? '';
+    for (const c of NUM){ const x=Number(String(r[c]).replace(/[€\s]/g,'')); if (r[c]==='' || !isFinite(x)) { r.issues.push(`${c} is blank or not a number`); r[c]=NaN; } else r[c]=x; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(r.cohort_week)) r.issues.push('cohort_week is not YYYY-MM-DD');
+    r.discount_depth_pct = Math.round(r.discount_depth_pct*100)/100;
+    return r; }).filter(r=>r.cohort_week!=='' || r.market_id!=='');
+  return {rows};
+}
+
+// ---------- data checks ----------
+function runChecks(rows, opt){
+  const o = {...DEFAULTS, ...opt}; const checks=[]; const add=(level,name,detail,market=null)=>checks.push({level,name,detail,market});
+  const seen = new Map();
+  for (const r of rows){
+    const k=[r.cohort_week,r.market_id,r.acquisition_channel,r.discount_depth_pct].join('|');
+    if (seen.has(k)) r.issues.push('duplicate of line '+seen.get(k)); else seen.set(k,r.line);
+    if (!TIERS.some(t=>Math.abs(t-r.discount_depth_pct)<1e-6)) r.issues.push('unknown discount tier '+r.discount_depth_pct);
+    if (!r.issues.length){
+      if (r.activated_users_14d>r.signups) r.issues.push('more activated users than signups');
+      if (r.repeat_users_30d>r.activated_users_14d) r.issues.push('more repeat users than activated users');
+      if (Math.min(r.signups,r.activated_users_14d,r.repeat_users_30d,r.activation_spend,r.perf_ad_spend,r.gmv_30d)<0) r.issues.push('negative value');
+      if (!isPaid(r.acquisition_channel) && r.perf_ad_spend>0) r.issues.push('organic row carries ad spend');
+      if (r.signups===0 || r.activated_users_14d===0 || r.gmv_30d===0) r.issues.push('zero signups, activations or GMV');
+      else if (Math.abs(r.contribution_profit_30d/r.gmv_30d*100 - r.cp_margin_30d_pct)>0.1) r.issues.push('cp_margin_30d_pct does not equal profit / GMV');
+    }
+  }
+  // discount label check: discount cost per activated user / depth = implied first basket; should be stable per market x tier
+  const ok = rows.filter(r=>!r.issues.length);
+  const groups = groupBy(ok, r=>r.market_id+'|'+r.discount_depth_pct);
+  for (const g of groups.values()){
+    const med = median(g.map(r=>r.activation_spend/r.activated_users_14d/r.discount_depth_pct));
+    for (const r of g){ const dev = r.activation_spend/r.activated_users_14d/r.discount_depth_pct/med-1;
+      if (Math.abs(dev)>o.basketTol) { r.issues.push('discount tier label looks wrong (discount cost per activated user fits another tier)'); r.devs=(r.devs||[]).concat(dev); } }
+  }
+  // take rate: (profit + ads + discount) / GMV should be stable per market
+  const byMkt = groupBy(rows.filter(r=>!r.issues.length), r=>r.market_id);
+  for (const [m,g] of byMkt){ const tr=g.map(r=>(r.contribution_profit_30d+r.perf_ad_spend+r.activation_spend)/r.gmv_30d), med=median(tr);
+    g.forEach((r,i)=>{ if (Math.abs(tr[i]-med)>0.045) r.issues.push('profit does not fit the usual formula (profit + ads + discount vs GMV moved >4.5pp)'); }); }
+  const excluded = rows.filter(r=>r.issues.length);
+  const weeks = [...new Set(rows.map(r=>r.cohort_week))].filter(Boolean).sort();
+  const markets = [...new Set(rows.map(r=>r.market_id))].filter(Boolean).sort();
+  const latest = weeks[weeks.length-1];
+  // gaps in weekly sequence
+  for (let i=1;i<weeks.length;i++){ const d=(new Date(weeks[i])-new Date(weeks[i-1]))/864e5; if (d!==7) add('warn','Missing week',`Gap between ${weeks[i-1]} and ${weeks[i]} (${d} days).`); }
+  // completeness per market-week
+  for (const m of markets){
+    const mw = rows.filter(r=>r.market_id===m);
+    const lw = mw.filter(r=>r.cohort_week===latest);
+    if (!lw.length) add('fail','Latest week missing',`${m} has no rows for ${latest}.`,m);
+    else if (lw.length<8) add('warn','Incomplete latest week',`${m} has ${lw.length} of 8 rows for ${latest}.`,m);
+    const bad = lw.filter(r=>r.issues.length);
+    if (bad.length) add('fail','Latest week has bad rows',`${m}: ${bad.length} row(s) in ${latest} fail checks, so no new call for this market until fixed.`,m);
+    // CPA identical across tiers within market-week (ad spend is allocated by signups)
+    const pw = groupBy(mw.filter(r=>isPaid(r.acquisition_channel)&&!r.issues.length), r=>r.cohort_week);
+    let unequal=0; for (const g of pw.values()){ const c=g.map(r=>r.perf_ad_spend/r.signups); if (Math.max(...c)-Math.min(...c)>0.05) unequal++; }
+    if (unequal) add('warn','Ad cost differs by discount tier',`${m}: in ${unequal} week(s) cost per paid signup differs between tiers. Ad spend may no longer be split by signups — read the paid tier results with care.`,m);
+  }
+  // latest-week outliers in activation rate (z>3 vs lookback)
+  for (const g of groupBy(rows.filter(r=>!r.issues.length), r=>r.market_id+'|'+r.acquisition_channel+'|'+r.discount_depth_pct).values()){
+    const hist=g.filter(r=>r.cohort_week<latest).slice(-o.lookback).map(r=>r.activated_users_14d/r.signups), cur=g.find(r=>r.cohort_week===latest);
+    if (cur && hist.length>=6){ const z=(cur.activated_users_14d/cur.signups-mean(hist))/sd(hist);
+      if (Math.abs(z)>3) add('warn','Unusual latest week',`${cur.market_id} ${cur.acquisition_channel} ${tierKey(cur.discount_depth_pct)}%: 14-day activation ${(cur.activated_users_14d/cur.signups*100).toFixed(1)}% is ${z.toFixed(1)} SD from its recent average.`,cur.market_id); }
+  }
+  if (excluded.length) { const by=groupBy(excluded,r=>r.market_id+' · '+tierKey(r.discount_depth_pct)+'% tier · '+r.issues[0]);
+    for (const [k,g] of by) { const ws=[...new Set(g.map(r=>r.cohort_week))].sort(); add(g.some(r=>r.cohort_week===latest)?'fail':'warn','Rows excluded',`${g.length} row(s), ${ws.length} week(s) ${ws[0]} to ${ws[ws.length-1]}: ${k}.`, g[0].market_id); } }
+  return {checks, excluded, weeks, markets, latest};
+}
+
+function groupBy(a,f){ const m=new Map(); for (const x of a){ const k=f(x); if(!m.has(k)) m.set(k,[]); m.get(k).push(x);} return m; }
+
+// ---------- economics ----------
+// value of a row = 30-day contribution profit (already net of discount and ads) + fv x repeat users
+const rowValue = (r,fv)=> r.contribution_profit_30d + fv*r.repeat_users_30d;
+
+function tierCompare(rows, fv, o){
+  // rows: one market x channel, clean, within window. Paired by week.
+  const weeks=[...new Set(rows.map(r=>r.cohort_week))].sort();
+  const per = {}; for (const t of TIERS) per[t]={};
+  for (const r of rows) per[r.discount_depth_pct][r.cohort_week]=rowValue(r,fv)/r.signups;
+  const stats = TIERS.map(t=>{ const v=Object.values(per[t]); const g=rows.filter(r=>r.discount_depth_pct===t);
+    const S=sum(g.map(r=>r.signups)), A=sum(g.map(r=>r.activated_users_14d));
+    return {tier:t, n:v.length, mean:mean(v), se:sd(v)/Math.sqrt(v.length), act:A/S, rep:sum(g.map(r=>r.repeat_users_30d))/A,
+      discPerAct:sum(g.map(r=>r.activation_spend))/A, signups:S}; }).filter(s=>s.n>0);
+  const best = stats.reduce((a,b)=>b.mean>a.mean?b:a);
+  for (const s of stats){ if (s===best){ s.diff=0; s.t=Infinity; continue; }
+    const d=weeks.filter(w=>per[best.tier][w]!==undefined && per[s.tier][w]!==undefined).map(w=>per[best.tier][w]-per[s.tier][w]);
+    s.diff=mean(d); s.t=s.diff/(sd(d)/Math.sqrt(d.length)); s.pairs=d.length; }
+  const others=stats.filter(s=>s!==best); const runner=others.reduce((a,b)=>b.mean>a.mean?b:a, others[0]);
+  return {stats, best, runner, weeks:weeks.length};
+}
+
+function fitLogLog(xs,ys){ const lx=xs.map(Math.log), ly=ys.map(Math.log), mx=mean(lx), my=mean(ly);
+  const b=sum(lx.map((x,i)=>(x-mx)*(ly[i]-my)))/sum(lx.map(x=>(x-mx)**2)), a=my-b*mx;
+  const r2=1-sum(ly.map((y,i)=>(y-a-b*lx[i])**2))/sum(ly.map(y=>(y-my)**2)); return {a,b,r2}; }
+function fitLin(xs,ys){ const mx=mean(xs), my=mean(ys), b=sum(xs.map((x,i)=>(x-mx)*(ys[i]-my)))/sum(xs.map(x=>(x-mx)**2)); return {a:my-b*mx,b}; }
+
+// Paid ads response model for one market (window rows, all paid rows incl. clean only for tier fits)
+function adModel(allPaid, cleanPaid, fv){
+  const wk = groupBy(allPaid.filter(r=>isFinite(r.perf_ad_spend)&&isFinite(r.signups)), r=>r.cohort_week);
+  const W=[...wk.keys()].sort().map(w=>({week:w, ads:sum(wk.get(w).map(r=>r.perf_ad_spend)), su:sum(wk.get(w).map(r=>r.signups))}));
+  if (W.length<4) return null;
+  const ll=fitLogLog(W.map(x=>x.ads), W.map(x=>x.su));
+  const adsBy=Object.fromEntries(W.map(x=>[x.week,x.ads]));
+  const tiers={};
+  for (const t of TIERS){ const g=cleanPaid.filter(r=>r.discount_depth_pct===t); if (g.length<4) continue;
+    const lin=fitLin(g.map(r=>adsBy[r.cohort_week]), g.map(r=>r.activated_users_14d/r.signups));
+    const A=sum(g.map(r=>r.activated_users_14d));
+    // value per activated user BEFORE ads (ads are added back; they are charged once at market level)
+    tiers[t]={...lin, vpa:(sum(g.map(r=>r.contribution_profit_30d+r.perf_ad_spend))+fv*sum(g.map(r=>r.repeat_users_30d)))/A}; }
+  const lo=Math.min(...W.map(x=>x.ads)), hi=Math.max(...W.map(x=>x.ads));
+  const cv=sd(W.map(x=>x.ads))/mean(W.map(x=>x.ads));
+  const at = S => { const su=Math.exp(ll.a)*S**ll.b; let best=null;
+    for (const [t,m] of Object.entries(tiers)){ const act=Math.max(0.01,Math.min(0.99,m.a+m.b*S)); const v=act*m.vpa; if(!best||v>best.v) best={tier:+t,v,act}; }
+    return {S, su, tier:best.tier, valuePerSu:best.v, profit:su*best.v-S}; };
+  return {weeks:W, ll, tiers, lo, hi, cv, at};
+}
+
+function optimiseSpend(model, planned){
+  const grid=[]; for (let i=0;i<=120;i++) grid.push(model.lo+(model.hi-model.lo)*i/120);
+  const pts=grid.map(model.at); const best=pts.reduce((a,b)=>b.profit>a.profit?b:a);
+  const p=model.at(planned), h=Math.max(500,planned*0.02);
+  const marginal=(model.at(planned+h).profit-model.at(planned-h).profit)/(2*h);   // profit change per extra EUR of ads
+  return {pts, best, planned:p, marginal, atEdge: best.S<=model.lo+1e-6 ? 'low' : best.S>=model.hi-1e-6 ? 'high' : null};
+}
+
+// ---------- recommendations ----------
+function analyse(parsed, opt){
+  const o={...DEFAULTS, ...opt};
+  const rows=parsed.rows; const chk=runChecks(rows,o);
+  const window=chk.weeks.slice(-o.lookback); const inWin=r=>window.includes(r.cohort_week);
+  const clean=rows.filter(r=>!r.issues.length && inWin(r));
+  const out=[];
+  for (const m of chk.markets){
+    const marketFail = chk.checks.some(c=>c.market===m && c.level==='fail');
+    const channels=[...new Set(rows.filter(r=>r.market_id===m).map(r=>r.acquisition_channel))].sort();
+    for (const ch of channels){
+      const g=clean.filter(r=>r.market_id===m && r.acquisition_channel===ch);
+      const rec={market:m, channel:ch, paid:isPaid(ch), reasons:[]};
+      const latestRows=rows.filter(r=>r.market_id===m && r.acquisition_channel===ch && r.cohort_week===chk.latest && !r.issues.length);
+      const S=sum(latestRows.map(r=>r.signups));
+      rec.currentValuePerSu = S ? sum(latestRows.map(r=>rowValue(r,o.fv)))/S : NaN;    // latest-week mix
+      rec.weeklySignups = mean([...groupBy(g,r=>r.cohort_week).values()].map(x=>sum(x.map(r=>r.signups))));
+      if (!g.length){ rec.status='none'; rec.reasons.push('No clean rows in the window.'); out.push(rec); continue; }
+      const tc=tierCompare(g,o.fv,o); rec.tc=tc;
+      const lowFv=tierCompare(g,0,o).best.tier, highFv=tierCompare(g,o.fv*2,o).best.tier;
+      const half=Math.floor(tc.weeks/2), ws=[...new Set(g.map(r=>r.cohort_week))].sort();
+      const first=tierCompare(g.filter(r=>ws.slice(0,half).includes(r.cohort_week)),o.fv,o).best.tier;
+      const second=tierCompare(g.filter(r=>ws.slice(half).includes(r.cohort_week)),o.fv,o).best.tier;
+      const thin = tc.stats.filter(s=>s.n<o.minWeeks);
+      rec.tier=tc.best.tier; rec.robust={lowFv,highFv,first,second};
+      rec.gainPerWeek = (tc.best.mean - rec.currentValuePerSu)*rec.weeklySignups;
+      if (marketFail){ rec.status='none'; rec.reasons.push('Data problem in the latest week for this market (see Data health).'); }
+      else if (tc.weeks<o.minWeeks || thin.length){ rec.status='none'; rec.reasons.push(`Too few clean weeks (${thin.length? thin.map(s=>tierKey(s.tier)+'%: '+s.n).join(', ') : tc.weeks}; need ${o.minWeeks}).`); }
+      else if (tc.runner.t>=o.tCrit && lowFv===tc.best.tier && highFv===tc.best.tier && first===second){ rec.status='supported'; }
+      else { rec.status='validate';
+        if (tc.runner.t<o.tCrit) rec.reasons.push(`${tierKey(tc.best.tier)}% and ${tierKey(tc.runner.tier)}% are within noise (t = ${tc.runner.t.toFixed(1)}).`);
+        if (lowFv!==tc.best.tier || highFv!==tc.best.tier) rec.reasons.push(`Winner depends on the future-value assumption (€0 → ${tierKey(lowFv)}%, €${o.fv*2} → ${tierKey(highFv)}%).`);
+        if (first!==second) rec.reasons.push(`Winner changed within the window (${tierKey(first)}% earlier, ${tierKey(second)}% recently).`); }
+      if (rec.paid){
+        const allPaid=rows.filter(r=>r.market_id===m && isPaid(r.acquisition_channel) && inWin(r) && !r.issues.some(i=>/blank|duplicate|YYYY/.test(i)));
+        const model=adModel(allPaid, g, o.fv);
+        const planned = o.planned?.[m] ?? sum(rows.filter(r=>r.market_id===m && isPaid(r.acquisition_channel) && r.cohort_week===chk.latest).map(r=>r.perf_ad_spend));
+        rec.budget={planned};
+        if (!model){ rec.budget.status='none'; rec.budget.reason='Fewer than 4 weeks of paid data.'; }
+        else { rec.budget.model=model;
+          const opt2=optimiseSpend(model, planned); rec.budget.opt=opt2;
+          rec.budget.tierAtPlanned=opt2.planned.tier;
+          if (model.cv<0.1){ rec.budget.status='none'; rec.budget.reason='Weekly ad spend barely varied, so its effect cannot be estimated.'; }
+          else if (model.ll.r2<0.3 || model.ll.b<=0.05 || model.ll.b>1.5){ rec.budget.status='none'; rec.budget.reason=`Spend → signups relationship is unstable (elasticity ${model.ll.b.toFixed(2)}, R² ${model.ll.r2.toFixed(2)}).`; }
+          else if (marketFail){ rec.budget.status='none'; rec.budget.reason='Data problem in the latest week for this market.'; }
+          else { rec.budget.status='validate';   // spend was never randomised: always a scenario
+            // target: model optimum inside the tested range; if the optimum sits at the low edge and the last euro loses money,
+            // propose one tested step down (-20%), flagged as outside the observed range
+            let target=opt2.best.S, outside=false;
+            if (opt2.marginal<0 && target>=planned*0.95){ target=planned*0.8; outside=target<model.lo; }
+            if (opt2.marginal>0 && target<=planned*1.05 && opt2.atEdge==='high'){ target=planned*1.1; outside=target>model.hi; }
+            const tp=model.at(target);
+            rec.budget.target=target; rec.budget.outside=outside; rec.budget.change=(target-planned)/planned;
+            rec.budget.gain=tp.profit-opt2.planned.profit; rec.budget.tierAtTarget=tp.tier;
+            rec.budget.action = Math.abs(rec.budget.change)<0.05 ? 'maintain' : rec.budget.change<0 ? 'cut' : 'increase';
+            rec.budget.breakEvenFv=breakEven(allPaid,g,planned,o); }
+          if (rec.budget.tierAtPlanned!==rec.tier && rec.status==='supported'){ rec.status='validate';
+            rec.reasons.push(`At next week's planned spend (€${Math.round(planned).toLocaleString('en')}) the spend model favours ${tierKey(rec.budget.tierAtPlanned)}% instead.`); }
+        }
+      }
+      out.push(rec);
+    }
+  }
+  return {checks:chk, recs:out, window, opt:o};
+}
+
+// future value per repeat user at which the last euro of ads breaks even (bisection)
+function breakEven(allPaid,g,planned,o){
+  const f=fv=>{ const m=adModel(allPaid,g,fv); return optimiseSpend(m,planned).marginal; };
+  let lo=0, hi=400; if (f(lo)>=0) return 0; if (f(hi)<0) return Infinity;
+  for (let i=0;i<40;i++){ const mid=(lo+hi)/2; if (f(mid)<0) lo=mid; else hi=mid; } return (lo+hi)/2;
+}
+
+if (typeof module!=='undefined') module.exports={parseCSV,runChecks,analyse,tierCompare,adModel,optimiseSpend,DEFAULTS,TIERS};
+
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur=(x,d=0)=>isFinite(x)?(x<0?'−€':'€')+Math.abs(x).toLocaleString('en',{maximumFractionDigits:d,minimumFractionDigits:d}):'–';
+const eurk=x=>isFinite(x)?(x<0?'−€':'€')+(Math.abs(x)/1000).toFixed(Math.abs(x)<1e4?1:0)+'k':'–';
+const pct=(x,d=0)=>isFinite(x)?(x*100).toFixed(d)+'%':'–';
+const tk=t=>Math.round(t*100)+'%';
+const BADGE={supported:'Supported',validate:'Validate first',none:'No call'};
+const store={get(k,d){try{const v=localStorage.getItem('planner.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('planner.'+k,JSON.stringify(v))}catch(e){}}};
+let parsed=null, res=null, sel=null, source='';
+const opt={lookback:store.get('lb',12), fv:store.get('fv',30), planned:{}};
+$('lb').value=opt.lookback; $('fv').value=opt.fv; $('fvv').textContent='€'+opt.fv;
+
+function load(text,name){
+  const p=parseCSV(text);
+  if (p.error){ $('status').innerHTML='<span class="err">'+esc(p.error)+'</span> Fix the file and load it again.'; return; }
+  parsed=p; source=name; opt.planned={}; run(true);
+}
+function run(resetPlan){
+  res=analyse(parsed,opt);
+  const c=res.checks;
+  if (resetPlan){ for (const r of res.recs) if (r.budget) opt.planned[r.market]=Math.round(r.budget.planned); }
+  $('status').innerHTML=`<b>${esc(source)}</b> · ${parsed.rows.length} rows · ${c.markets.length} markets · ${c.weeks.length} weeks to <b>${esc(c.latest)}</b> · window ${esc(res.window[0])} → ${esc(res.window[res.window.length-1])} · ${c.excluded.length} rows excluded`;
+  if (!sel || !c.markets.includes(sel)) sel=c.markets[0];
+  $('rtitle').textContent='Recommendations for the week after '+new Date(c.latest+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+  drawPlan(); drawBoard(); drawChecks(); drawDetail();
+}
+function drawPlan(){
+  const mk=res.recs.filter(r=>r.budget);
+  $('plan').innerHTML='<label>Next week\'s planned ad spend (€)<small>Starts at last week\'s actual spend.</small></label><div class="pgrid">'+mk.map(r=>
+    `<label for="pl-${esc(r.market)}" style="font-weight:400;font-size:14px;margin-top:6px">${esc(r.market)}<input type="number" id="pl-${esc(r.market)}" data-m="${esc(r.market)}" min="0" step="500" value="${opt.planned[r.market]}"></label>`).join('')+'</div>';
+  for (const i of $('plan').querySelectorAll('input')) i.addEventListener('change',e=>{ const v=+e.target.value; if(v>0){opt.planned[e.target.dataset.m]=v; run(false);} });
+}
+function tierLine(r){
+  if (r.status==='none') return {act:'No change', ev:r.reasons.join(' ')};
+  const b=r.tc.best, ru=r.tc.runner;
+  const ev=`${tk(b.tier)} earns ${eur(b.mean,2)} per signup vs ${eur(ru.mean,2)} at ${tk(ru.tier)} (t = ${ru.t.toFixed(1)}). `+
+    (isFinite(r.gainPerWeek)?`Gain vs last week's tier mix: ${eurk(r.gainPerWeek)}/week. `:'')+r.reasons.join(' ');
+  return {act:`Set ${tk(r.tier)} discount`, ev};
+}
+function budgetLine(r){
+  const b=r.budget; if(!b) return null;
+  if (b.status==='none') return {act:'Budget: no call', ev:b.reason, status:'none'};
+  const m=b.opt.marginal, back=1+m;
+  const word={cut:'Cut',increase:'Raise',maintain:'Hold'}[b.action];
+  const act = b.action==='maintain' ? `Ads: hold at ${eurk(b.planned)}` : `Ads: ${word.toLowerCase()} to ${eurk(b.target)} (${b.change>0?'+':''}${pct(b.change)})`;
+  const ev=`Each extra €1 of ads brings back about €${back.toFixed(2)} of value at the planned ${eurk(b.planned)}. Modelled gain ${eurk(b.gain)}/week`+
+   (b.outside?', outside the spend range run so far':'')+`. The last euro only breaks even if a repeat customer is worth >${isFinite(b.breakEvenFv)?eur(b.breakEvenFv):'€400'} after day 30.`;
+  return {act, ev, status:'validate'};
+}
+function drawBoard(){
+  $('board').innerHTML=res.checks.markets.map(m=>{
+    const rs=res.recs.filter(r=>r.market===m);
+    return `<article class="card${m===sel?' sel':''}" tabindex="0" data-m="${esc(m)}" aria-label="${esc(m)} details"><h3>${esc(m.replace('_',' '))}</h3>`+
+      rs.map(r=>{ const t=tierLine(r), b=budgetLine(r);
+        return `<div class="line"><span class="ch">${esc(r.channel)}</span><div><span class="act">${esc(t.act)}</span><span class="badge b-${r.status}">${BADGE[r.status]}</span></div><span class="ev">${esc(t.ev)}</span>`+
+          (b?`<span></span><div><span class="act" style="font-size:17px">${esc(b.act)}</span><span class="badge b-${b.status}">${BADGE[b.status]}</span></div><span class="ev">${esc(b.ev)}</span>`:'')+'</div>'; }).join('')+'</article>';
+  }).join('');
+  for (const c of $('board').querySelectorAll('.card')){ const go=()=>{sel=c.dataset.m; drawBoard(); drawDetail(); $('dtitle').scrollIntoView({behavior:'smooth'});};
+    c.addEventListener('click',go); c.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}}); }
+}
+function drawChecks(){
+  const cs=res.checks.checks;
+  const list=cs.length?cs:[{level:'pass',name:'All checks passed',detail:'No missing values, duplicates, label or formula problems, and the latest week is complete for every market.'}];
+  $('checks').innerHTML=list.map(c=>`<li><span class="lv ${c.level}">${c.level==='fail'?'Fail':c.level==='warn'?'Warn':'Pass'}</span><span><b>${esc(c.name)}</b> — ${esc(c.detail)}</span></li>`).join('');
+}
+function drawDetail(){
+  $('tabs').innerHTML=res.checks.markets.map(m=>`<button type="button" aria-pressed="${m===sel}" data-m="${esc(m)}">${esc(m.replace('_',' '))}</button>`).join('');
+  for (const b of $('tabs').querySelectorAll('button')) b.addEventListener('click',()=>{sel=b.dataset.m; drawBoard(); drawDetail();});
+  const rs=res.recs.filter(r=>r.market===sel && r.tc);
+  const all=rs.flatMap(r=>r.tc.stats.flatMap(s=>[s.mean-2*s.se,s.mean+2*s.se])).filter(isFinite);
+  const lo=Math.min(0,...all), hi=Math.max(0,...all), X=v=>(v-lo)/(hi-lo)*100;
+  $('tiers').innerHTML=rs.map(r=>`<h3 style="margin-top:14px;font-size:16px">${esc(r.channel)}</h3><div class="bars">`+r.tc.stats.map(s=>{
+    const a=X(Math.min(0,s.mean)), w=Math.abs(X(s.mean)-X(0)), best=s===r.tc.best;
+    return `<div class="bar"><span>${tk(s.tier)}</span><div class="track" style="--z:${X(0)}%"><div class="fill${best?' best':s.mean<0?' neg':''}" style="left:${a}%;width:${w}%"></div><div class="whisk" style="left:${X(s.mean-2*s.se)}%;width:${X(s.mean+2*s.se)-X(s.mean-2*s.se)}%"></div></div><span class="num">${eur(s.mean,2)}</span></div>`;}).join('')+'</div>').join('');
+  $('ttable').innerHTML='<thead><tr><th>Channel</th><th>Tier</th><th class="num">Weeks</th><th class="num">14-day activation</th><th class="num">Repeat (of activated)</th><th class="num">Discount per activated</th><th class="num">Value per signup</th><th class="num">Gap to best</th></tr></thead><tbody>'+
+    rs.flatMap(r=>r.tc.stats.map(s=>`<tr><td>${esc(r.channel)}</td><td>${tk(s.tier)}</td><td class="num">${s.n}</td><td class="num">${pct(s.act,1)}</td><td class="num">${pct(s.rep,1)}</td><td class="num">${eur(s.discPerAct,2)}</td><td class="num">${eur(s.mean,2)}</td><td class="num">${s===r.tc.best?'best':eur(-s.diff,2)+' (t '+s.t.toFixed(1)+')'}</td></tr>`)).join('')+'</tbody>';
+  drawCurve();
+}
+function drawCurve(){
+  const s=$('curve'), r=res.recs.find(x=>x.market===sel && x.budget), box=$('curvebox');
+  if (!r || !r.budget.model){ s.innerHTML=''; $('curvenote').textContent=r?r.budget.reason:'No paid channel.'; return; }
+  const W=s.clientWidth||600, H=s.clientHeight||320, P={l:58,r:14,t:14,b:40}, b=r.budget, md=b.model;
+  const pts=b.opt.pts, fv=res.opt.fv;
+  const wk=md.weeks.map(w=>{ const g=parsed.rows.filter(x=>x.market_id===sel && /paid/i.test(x.acquisition_channel) && x.cohort_week===w.week && isFinite(x.contribution_profit_30d));
+    return {x:w.ads, y:g.reduce((a,x)=>a+x.contribution_profit_30d+fv*x.repeat_users_30d,0)}; });
+  const xs=[md.lo*0.75, md.hi*1.05, b.planned, b.target||b.planned], ys=[...pts.map(p=>p.profit),...wk.map(p=>p.y),0];
+  const x0=Math.min(...xs), x1=Math.max(...xs), y0=Math.min(...ys), y1=Math.max(...ys);
+  const ext=[]; for(let i=0;i<=40;i++){ const S=x0+(x1-x0)*i/40; ext.push(md.at(S)); }
+  const X=v=>P.l+(v-x0)/(x1-x0)*(W-P.l-P.r), Y=v=>P.t+(1-(v-y0)/(y1-y0||1))*(H-P.t-P.b);
+  const path=a=>a.map((p,i)=>(i?'L':'M')+X(p.S).toFixed(1)+' '+Y(p.profit).toFixed(1)).join('');
+  const narrow=W<520, ticks=narrow?3:5, yt=[...Array(ticks+1)].map((_,i)=>y0+(y1-y0)*i/ticks), xt=[...Array(ticks+1)].map((_,i)=>x0+(x1-x0)*i/ticks);
+  const tgt=b.target||b.planned, pp=md.at(b.planned), tp=md.at(tgt);
+  s.innerHTML=`<rect x="${X(md.lo)}" y="${P.t}" width="${X(md.hi)-X(md.lo)}" height="${H-P.t-P.b}" fill="var(--band)" opacity=".8"/>`+
+   yt.map(v=>`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${P.l-6}" y="${Y(v)+4}" text-anchor="end">${eurk(v)}</text>`).join('')+
+   `<line x1="${P.l}" x2="${W-P.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--ink)" stroke-width="1.2"/>`+
+   xt.map(v=>`<text x="${X(v)}" y="${H-P.b+18}" text-anchor="middle">${eurk(v)}</text>`).join('')+
+   `<text x="${(P.l+W-P.r)/2}" y="${H-4}" text-anchor="middle">weekly ad spend</text>`+
+   `<path d="${path(ext)}" fill="none" stroke="var(--green)" stroke-width="1.5" stroke-dasharray="4 4"/><path d="${path(pts)}" fill="none" stroke="var(--green)" stroke-width="3"/>`+
+   wk.map(p=>`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="4" fill="var(--dots)" opacity=".85"/>`).join('')+
+   `<circle cx="${X(b.planned)}" cy="${Y(pp.profit)}" r="7" fill="var(--bg)" stroke="var(--ink)" stroke-width="2.5"/>`+
+   (Math.abs(tgt-b.planned)>1?`<circle cx="${X(tgt)}" cy="${Y(tp.profit)}" r="7" fill="var(--bright)" stroke="var(--green)" stroke-width="2"/>`:'');
+  $('curvenote').innerHTML=`○ planned ${esc(eurk(b.planned))} → modelled profit ${esc(eurk(pp.profit))}/week at ${tk(pp.tier)} discount`+
+    (Math.abs(tgt-b.planned)>1?` · <span style="color:var(--bright)">●</span> proposed ${esc(eurk(tgt))} → ${esc(eurk(tp.profit))}/week at ${tk(tp.tier)}`:'')+
+    `. Elasticity ${md.ll.b.toFixed(2)} (R² ${md.ll.r2.toFixed(2)}): +10% spend gives about +${((1.1**md.ll.b-1)*100).toFixed(0)}% paid signups.`;
+}
+const ro=new ResizeObserver(()=>{ if(res) drawCurve(); }); ro.observe($('curvebox'));
+$('lb').addEventListener('change',e=>{opt.lookback=+e.target.value; store.set('lb',opt.lookback); run(false);});
+$('fv').addEventListener('input',e=>{opt.fv=+e.target.value; $('fvv').textContent='€'+opt.fv; store.set('fv',opt.fv); run(false);});
+$('file').addEventListener('change',e=>{const f=e.target.files[0]; if(f){const rd=new FileReader(); rd.onload=()=>load(rd.result,f.name); rd.readAsText(f);}});
+const dz=$('drop');
+dz.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('file').click();}});
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over');}); dz.addEventListener('dragleave',()=>dz.classList.remove('over'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');const f=e.dataTransfer.files[0]; if(f){const rd=new FileReader(); rd.onload=()=>load(rd.result,f.name); rd.readAsText(f);}});
+$('copy').addEventListener('click',async()=>{
+  const lines=[`Weekly planner — data to ${res.checks.latest}, ${res.opt.lookback}-week window, repeat-customer value €${res.opt.fv}`];
+  for (const r of res.recs){ const t=tierLine(r), b=budgetLine(r); lines.push(`${r.market} ${r.channel}: ${t.act} [${BADGE[r.status]}]`+(b?` | ${b.act} [${BADGE[b.status]}]`:'')); }
+  const fails=res.checks.checks.filter(c=>c.level==='fail'); if (fails.length) lines.push('Data problems: '+fails.map(c=>c.detail).join(' '));
+  try{ await navigator.clipboard.writeText(lines.join('\n')); $('copied').textContent='Copied.'; }catch(e){ $('copied').textContent='Copy was blocked. Select this text instead: '+lines.join(' / '); }
+});
+fetch('sample.csv').then(r=>{if(!r.ok) throw 0; return r.text();}).then(t=>load(t,'Sample: cohort file Jan–Jun 2026'))
+  .catch(()=>{$('status').textContent='Load a cohort CSV to start.';});
+}
+</script>
+</body>
+</html>
